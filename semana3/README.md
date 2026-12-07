@@ -10,9 +10,9 @@
 
 ## 2. El pull request
 
-- **URL del PR:** https://github.com/Fernandooomonroy12/taskflow-copilot-fernandooomonroy12/pull/5
-- **Commit del merge en `main`:** pendiente del merge.
-- **Copilot code review:** 1 observación; corregida en el verificador REST y enviada para revisión final.
+- **URL del PR:** [#5 — búsqueda de tareas por título](https://github.com/Fernandooomonroy12/taskflow-copilot-fernandooomonroy12/pull/5) (abierta, con revisión final de Copilot).
+- **Commit del merge en `main`:** no aplica; la guía entrega la feature como pull request y queda sin fusionar.
+- **Copilot code review:** 1 observación corregida; revisión final: aprobación recomendada, cero problemas abiertos.
 
 ## 3. Cómo lo hice
 
@@ -23,7 +23,7 @@
 | Revisión | El agente `revisor` revisó `proyecto-final.diff` en dos pasadas. | [`revision.md`](revision.md) · [`revision-final.md`](revision-final.md) |
 | Tests | `mvn -q test`: 84 pruebas, 0 fallos, 0 errores. | [`maven-tests.txt`](maven-tests.txt) |
 | Comprobación REST | La app real pasó los casos previos y los seis casos de `search`; el script la apagó al terminar. | [`verificacion-rest.txt`](verificacion-rest.txt) |
-| Code review | Copilot encontró un caso REST que aceptaba `{}` o `null` como lista vacía; se corrigió para conservar y validar el JSON original como `[]`. | [Comentario de Copilot](https://github.com/Fernandooomonroy12/taskflow-copilot-fernandooomonroy12/pull/5#discussion_r4833423541) · [`casos-search.ps1`](../.github/skills/verificar-taskflow/casos-search.ps1) |
+| Code review | Copilot detectó que el verificador podía aceptar `{}` o `null` como lista vacía. Corregí la comprobación con el JSON original; la segunda revisión reportó cero problemas abiertos. | [`revision-copilot.md`](revision-copilot.md) · [PR #5](https://github.com/Fernandooomonroy12/taskflow-copilot-fernandooomonroy12/pull/5) |
 
 ## 4. Qué hizo el agente y qué corregí yo
 
