@@ -1,0 +1,24 @@
+Checklist de seis puntos — Semana 2
+
+1. Alcance
+- El PR #1 cambió exactamente seis archivos: specs/overdue.md, specs/unassigned.md, TaskController.java, TaskService.java, TaskControllerTest.java y TaskServiceTest.java. Las dos rutas están en main.
+
+2. Diff y tests
+- Solo se añadieron pruebas: el PR tiene +34 líneas en TaskControllerTest y +63 en TaskServiceTest, 0 eliminaciones. No se modificaron tests anteriores.
+- La suite final de main: 72 pruebas, 0 fallos, 0 errores, 0 omitidas; BUILD SUCCESS.
+
+3. Comentarios y contrato
+- Los comentarios nuevos describen el comportamiento real. El slice de overdue no afirma orden: comprueba HTTP 200 y datos del DTO; el orden se prueba en unit.
+- specs/overdue.md contiene las dos frases corregidas tras la revisión. El comentario de Copilot sobre ordenar en el slice se respondió con el motivo y se resolvió.
+
+4. Mutación del comparador
+- Se quitó temporalmente .sorted(TaskOrders.POR_FECHA) de vencidas() y sinResponsable(). Las pruebas unitarias detectaron que el orden esperado se perdía: BUILD FAILURE.
+- TaskService.java se restauró byte por byte después de cada mutación.
+
+5. Patrones y regla de negocio
+- Los servicios reutilizan Task.estaVencida(), ReportService.SIN_ASIGNAR y TaskOrders.POR_FECHA según las specs. No se copiaron predicados/comparadores ni se expuso List<Task> desde un endpoint.
+- El slice de unassigned no afirma orden, no hay referencias agregadas a $[1] y los tests previos no se alteraron.
+
+6. Prueba de rotura y app
+- En experimento/rompelo, cambiar isBefore por isAfter en Task.estaVencida() dio BUILD FAILURE (72 pruebas, 1 fallo). Se restauró la regla, la suite volvió a verde y se eliminó la rama.
+- Con H2: GET /tasks/overdue devolvió id 7; GET /tasks/unassigned devolvió ids 4 y 6; sin token devolvió 401. Evidencia: comprobacion.txt.

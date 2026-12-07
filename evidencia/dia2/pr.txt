@@ -1,0 +1,4 @@
+PR: https://github.com/Fernandooomonroy12/taskflow-copilot-fernandooomonroy12/pull/1
+Estado: combinado en main.
+Commit de merge: 18c165987ea681807016e95e4ee64427062ecee2
+Revisión de Copilot: el comentario del slice se respondió con el motivo y se resolvió; la spec quedó corregida.
