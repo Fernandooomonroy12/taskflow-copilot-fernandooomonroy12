@@ -33,9 +33,21 @@ Informar 'GET /tasks/search?q=api devuelve 9 y 5, en ese orden' "HTTP $($r.Codig
 $r = Pedir '/tasks/search?q=API' $auth
 Informar 'GET /tasks/search?q=API devuelve lo mismo (no distingue mayúsculas)' "HTTP $($r.Codigo) ids=$(IdsDe $r.Cuerpo)" 'HTTP 200 ids=9,5'
 
-# 2. Sin coincidencias: 200 con lista vacía, no 404.
-$r = Pedir '/tasks/search?q=zzz' $auth
-Informar 'GET /tasks/search?q=zzz devuelve 200 con []' "HTTP $($r.Codigo) ids=$(IdsDe $r.Cuerpo)" 'HTTP 200 ids='
+# 2. Sin coincidencias: conservar el JSON original permite distinguir [] de null o {}.
+function PedirTexto([string]$ruta, [hashtable]$cabeceras = @{}) {
+    try {
+        $respuesta = Invoke-WebRequest -Uri "$base$ruta" -Headers $cabeceras -TimeoutSec 10 `
+            -SkipHttpErrorCheck
+        return [pscustomobject]@{ Codigo = [int]$respuesta.StatusCode; Texto = [string]$respuesta.Content }
+    } catch {
+        return [pscustomobject]@{ Codigo = 0; Texto = $_.Exception.Message }
+    }
+}
+
+$r = PedirTexto '/tasks/search?q=zzz' $auth
+$listaVacia = $r.Texto -match '^\s*\[\s*\]\s*$'
+$cuerpoJson = if ($listaVacia) { '[]' } else { $r.Texto.Trim() }
+Informar 'GET /tasks/search?q=zzz devuelve 200 con []' "HTTP $($r.Codigo) cuerpo=$cuerpoJson" 'HTTP 200 cuerpo=[]'
 
 # 3. q vacío (dos espacios codificados) y q ausente: 400 con el ErrorResponse uniforme.
 $mensaje = "El parámetro 'q' es obligatorio."

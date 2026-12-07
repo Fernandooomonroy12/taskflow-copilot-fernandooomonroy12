@@ -10,9 +10,9 @@
 
 ## 2. El pull request
 
-- **URL del PR (mergeado):** pendiente de crear.
+- **URL del PR:** https://github.com/Fernandooomonroy12/taskflow-copilot-fernandooomonroy12/pull/5
 - **Commit del merge en `main`:** pendiente del merge.
-- **Comentarios de Copilot code review:** pendiente de ejecutar la revisión del PR.
+- **Copilot code review:** 1 observación; corregida en el verificador REST y enviada para revisión final.
 
 ## 3. Cómo lo hice
 
@@ -23,7 +23,7 @@
 | Revisión | El agente `revisor` revisó `proyecto-final.diff` en dos pasadas. | [`revision.md`](revision.md) · [`revision-final.md`](revision-final.md) |
 | Tests | `mvn -q test`: 84 pruebas, 0 fallos, 0 errores. | [`maven-tests.txt`](maven-tests.txt) |
 | Comprobación REST | La app real pasó los casos previos y los seis casos de `search`; el script la apagó al terminar. | [`verificacion-rest.txt`](verificacion-rest.txt) |
-| Code review | Pendiente de solicitar a Copilot en el PR. | Pestaña *Files changed* del PR |
+| Code review | Copilot encontró un caso REST que aceptaba `{}` o `null` como lista vacía; se corrigió para conservar y validar el JSON original como `[]`. | [Comentario de Copilot](https://github.com/Fernandooomonroy12/taskflow-copilot-fernandooomonroy12/pull/5#discussion_r4833423541) · [`casos-search.ps1`](../.github/skills/verificar-taskflow/casos-search.ps1) |
 
 ## 4. Qué hizo el agente y qué corregí yo
 
@@ -32,6 +32,7 @@
 | 1 | El primer test slice simulaba `List<TaskResponse>` aunque el servicio devuelve `List<Task>`. | Maven, durante `testCompile`. | Copilot cambió el test para usar tareas reales; la ejecución completa pasó. |
 | 2 | La verificación `anyString()` no detectaba una posible llamada al repositorio con argumento `null`. | Agente `revisor`. | Cambié la aserción a `verifyNoInteractions(repository)` y repetí las 84 pruebas. |
 | 3 | El revisor marcó `specs/search.md` y `.vscode/mcp.json` como fuera de alcance. | Agente `revisor`; lo contrasté con los materiales del viernes. | Falso positivo: la plantilla de entrega pide copiar la spec a `specs/<feature>.md`; el material del día 5 incluye `.vscode/mcp.json` para que VS Code cargue los servidores MCP. Conservé ambos. |
+| 4 | El caso REST de `q=zzz` podía aceptar `{}` o `null` como si fueran una lista vacía. | Copilot code review. | Cambié ese caso para conservar el cuerpo JSON original y exigir un arreglo vacío `[]`; repetí REST y pasó `14/14`. |
 
 **Lo que el agente hizo bien a la primera:** la lógica usa `findByTitleContainingIgnoreCase`, recorta `q`, valida el parámetro con `TaskValidationException`, ordena con `TaskOrders.POR_TITULO` y mapea las entidades con `TaskMapper.aResponse`.
 
