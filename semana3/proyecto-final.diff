@@ -1,0 +1,395 @@
+diff --git a/.github/skills/verificar-taskflow/casos-search.ps1 b/.github/skills/verificar-taskflow/casos-search.ps1
+new file mode 100644
+index 0000000..a797295
+--- /dev/null
++++ b/.github/skills/verificar-taskflow/casos-search.ps1
+@@ -0,0 +1,62 @@
++#Requires -Version 7
++<#
++.SYNOPSIS
++  Casos REST de GET /tasks/search para el script del jueves, verificar.ps1.
++
++.DESCRIPTION
++  Este archivo NO se ejecuta solo. verificar.ps1 lo carga con punto («dot-sourcing») después de sus
++  propias comprobaciones, cuando la app ya está arrancada y ya hizo login. Por eso aquí se usan, sin
++  declararlas, cuatro cosas que define verificar.ps1:
++    $base     la URL de la app (http://127.0.0.1:<puerto>)
++    $auth     la cabecera Authorization con el token de ana
++    Pedir     GET que devuelve [pscustomobject]@{ Codigo; Cuerpo } sin lanzar en 4xx/5xx
++    Informar  imprime [OK] o [FALLA] y lleva la cuenta
++
++  Cómo se conecta (una sola línea en verificar.ps1, justo debajo de la comprobación
++  «GET /projects/1/summary sin token responde 401»):
++      . (Join-Path $PSScriptRoot 'casos-search.ps1')
++
++  Valores esperados: specs/search.md, sección «Resultado esperado con la semilla».
++#>
++
++# Convierte la lista de tareas de una respuesta en "9,5". @(...) porque una lista de un solo elemento
++# llega como objeto suelto, y una lista vacía llega como $null.
++function IdsDe($cuerpo) {
++    (@($cuerpo) | Where-Object { $_ } | ForEach-Object { $_.id }) -join ','
++}
++
++# 1. Coincidencia sin distinguir mayúsculas, en orden alfabético por título:
++#    9 «Documentar la API con Swagger» va antes que 5 «Optimizar consultas de la API».
++$r = Pedir '/tasks/search?q=api' $auth
++Informar 'GET /tasks/search?q=api devuelve 9 y 5, en ese orden' "HTTP $($r.Codigo) ids=$(IdsDe $r.Cuerpo)" 'HTTP 200 ids=9,5'
++
++$r = Pedir '/tasks/search?q=API' $auth
++Informar 'GET /tasks/search?q=API devuelve lo mismo (no distingue mayúsculas)' "HTTP $($r.Codigo) ids=$(IdsDe $r.Cuerpo)" 'HTTP 200 ids=9,5'
++
++# 2. Sin coincidencias: conservar el JSON original permite distinguir [] de null o {}.
++function PedirTexto([string]$ruta, [hashtable]$cabeceras = @{}) {
++    try {
++        $respuesta = Invoke-WebRequest -Uri "$base$ruta" -Headers $cabeceras -TimeoutSec 10 `
++            -SkipHttpErrorCheck
++        return [pscustomobject]@{ Codigo = [int]$respuesta.StatusCode; Texto = [string]$respuesta.Content }
++    } catch {
++        return [pscustomobject]@{ Codigo = 0; Texto = $_.Exception.Message }
++    }
++}
++
++$r = PedirTexto '/tasks/search?q=zzz' $auth
++$listaVacia = $r.Texto -match '^\s*\[\s*\]\s*$'
++$cuerpoJson = if ($listaVacia) { '[]' } else { $r.Texto.Trim() }
++Informar 'GET /tasks/search?q=zzz devuelve 200 con []' "HTTP $($r.Codigo) cuerpo=$cuerpoJson" 'HTTP 200 cuerpo=[]'
++
++# 3. q vacío (dos espacios codificados) y q ausente: 400 con el ErrorResponse uniforme.
++$mensaje = "El parámetro 'q' es obligatorio."
++$r = Pedir '/tasks/search?q=%20%20' $auth
++Informar 'GET /tasks/search?q=(espacios) responde 400 con el mensaje de la spec' "HTTP $($r.Codigo) $($r.Cuerpo.message)" "HTTP 400 $mensaje"
++
++$r = Pedir '/tasks/search' $auth
++Informar 'GET /tasks/search sin q responde 400 con el mensaje de la spec' "HTTP $($r.Codigo) $($r.Cuerpo.message)" "HTTP 400 $mensaje"
++
++# 4. Sin token: 401, como el resto de /tasks.
++$r = Pedir '/tasks/search?q=api'
++Informar 'GET /tasks/search sin token responde 401' "HTTP $($r.Codigo)" 'HTTP 401'
+diff --git a/.github/skills/verificar-taskflow/verificar.ps1 b/.github/skills/verificar-taskflow/verificar.ps1
+index 44163d1..6818cd9 100644
+--- a/.github/skills/verificar-taskflow/verificar.ps1
++++ b/.github/skills/verificar-taskflow/verificar.ps1
+@@ -189,6 +189,8 @@ try {
+
+         $r = Pedir '/projects/1/summary'
+         Informar 'GET /projects/1/summary sin token responde 401' "HTTP $($r.Codigo)" 'HTTP 401'
++
++        . (Join-Path $PSScriptRoot 'casos-search.ps1')
+     }
+ }
+ catch {
+diff --git a/.vscode/mcp.json b/.vscode/mcp.json
+new file mode 100644
+index 0000000..393a705
+--- /dev/null
++++ b/.vscode/mcp.json
+@@ -0,0 +1,17 @@
++{
++  "servers": {
++    "taskflow": {
++      "type": "stdio",
++      "command": "java",
++      "args": ["-jar", "${workspaceFolder}/taskflow-mcp/target/taskflow-mcp.jar"],
++      "env": {
++        "TASKFLOW_URL": "http://localhost:8080"
++      }
++    },
++    "playwright": {
++      "type": "stdio",
++      "command": "npx",
++      "args": ["@playwright/mcp@latest", "--isolated"]
++    }
++  }
++}
+diff --git a/specs/search.md b/specs/search.md
+new file mode 100644
+index 0000000..3c9a76a
+--- /dev/null
++++ b/specs/search.md
+@@ -0,0 +1,86 @@
++# Especificación — `GET /tasks/search?q=`
++
++## Qué
++
++Un endpoint que busca tareas por su título, en todos los proyectos, para encontrar una tarea sin
++recorrer la lista completa. «api» encuentra «Documentar la API con Swagger».
++
++```
++GET /tasks/search?q=api
++Authorization: Bearer <token>
++```
++
++## Reglas
++
++1. Coincide toda tarea cuyo `title` **contiene** `q`, sin distinguir mayúsculas de minúsculas. La
++   consulta ya existe en el repositorio: `TaskRepository.findByTitleContainingIgnoreCase(String)`.
++   Úsala; no escribas SQL, `@Query` ni un filtro sobre `findAll()`.
++2. Antes de buscar, `q` se recorta con `strip()`: `"  api "` busca `"api"`.
++3. `q` es obligatorio. Si falta, o si después de recortarlo queda vacío, responde **`400`** con el
++   `ErrorResponse` uniforme de siempre y el mensaje `El parámetro 'q' es obligatorio.`. Para eso el
++   servicio lanza `TaskValidationException`, que el `GlobalExceptionHandler` ya convierte en 400.
++4. Orden: alfabético por título, con el comparador que ya existe, `TaskOrders.POR_TITULO`.
++5. Respuesta: `200` con una lista de `TaskResponse` (el mismo DTO que `GET /tasks`, con el mapper que
++   ya existe, `TaskMapper.aResponse`). Si nada coincide, `200` con `[]`.
++6. Seguridad: igual que el resto de `/tasks` (sin token → `401`). No cambies `SecurityConfig`.
++
++## Dónde
++
++- **Sin DTO ni mapper nuevos**: la respuesta es una lista del `TaskResponse` que ya existe.
++- Método nuevo en `TaskService`:
++  `public List<Task> buscarPorTitulo(String q) throws TaskValidationException`.
++- Endpoint nuevo en `TaskController`: `@GetMapping("/tasks/search")`, con
++  `@RequestParam(name = "q", required = false) String q`. El `required = false` es a propósito: así
++  el «falta `q`» llega al servicio y sale con el mismo 400 uniforme que el «`q` vacío».
++- Hoy `GET /tasks/search` responde `400` con «El parámetro 'id' tiene un valor ilegible»: lo atrapa
++  `GET /tasks/{id}`. Con el endpoint nuevo, Spring prefiere la ruta literal `/tasks/search` sin
++  importar en qué orden declares los métodos. No escribas un comentario que diga lo contrario.
++
++> **Por qué no se reutiliza `ReportService.buscarPorTitulo`**, que hace casi lo mismo: habría que
++> inyectar `ReportService` en `TaskController`, y el slice `TaskControllerTest` (que no puedes tocar)
++> dejaría de arrancar. Medido: sus 10 tests fallan con `No qualifying bean of type
++> 'com.taskflow.service.ReportService'`. Es la regla «no agregues dependencias nuevas al constructor
++> de un controller que ya existe» de la skill `crear-endpoint-taskflow`.
++
++## Tests que deben existir al terminar
++
++Los dos en **clases nuevas** (las que ya existen no se tocan):
++
++- **Unit** `src/test/java/com/taskflow/unit/BusquedaTareasServiceTest.java`, con
++  `@Mock TaskRepository` e `@InjectMocks TaskService`:
++  - el repositorio devuelve dos tareas en orden **no** alfabético y el servicio las regresa ordenadas
++    por título (el test falla si quitas el orden);
++  - `"  api "` llama al repositorio con `"api"` (`verify`);
++  - `null` y `"   "` lanzan `TaskValidationException` y el repositorio **nunca** se llama.
++- **Slice** `src/test/java/com/taskflow/slice/BusquedaTareasControllerTest.java`, con
++  `@WebMvcTest(TaskController.class)`, `@AutoConfigureMockMvc(addFilters = false)` y `@MockitoBean`
++  de `TaskService`, `ProjectService` (el constructor de `TaskController` recibe los dos) y
++  `JwtAuthenticationFilter`:
++  - `GET /tasks/search?q=api` → `200` y el JSON trae los ids y títulos que devolvió el servicio, en
++    ese orden;
++  - `GET /tasks/search` sin `q`, con el servicio lanzando `TaskValidationException` → `400` y
++    `$.message` = `El parámetro 'q' es obligatorio.`.
++
++## Resultado esperado con la semilla
++
++Con la app arrancada con el perfil `h2` y el token de `ana`:
++
++| Petición | Resultado |
++|---|---|
++| `GET /tasks/search?q=api` | `200`, ids `[9, 5]`: «Documentar la API con Swagger» y «Optimizar consultas de la API», en ese orden |
++| `GET /tasks/search?q=API` | lo mismo: `[9, 5]` |
++| `GET /tasks/search?q=zzz` | `200` con `[]` |
++| `GET /tasks/search?q=%20%20` | `400` con `message` = `El parámetro 'q' es obligatorio.` |
++| `GET /tasks/search` | `400` con el mismo mensaje |
++| `GET /tasks/search?q=api` sin token | `401` |
++
++## Restricciones para el agente
++
++- No modifiques, borres ni desactives ningún test existente.
++- No toques archivos fuera de `TaskService.java`, `TaskController.java` y las dos clases de test
++  nuevas.
++- Al terminar, `mvn -q test` tiene que pasar completo.
++
++El pull request del proyecto final lleva además `semana3/`, `.github/skills/verificar-taskflow/casos-search.ps1`
++y una línea nueva en `verificar.ps1`. Esos archivos los agregas tú en el proceso (PF-2 a PF-7 de la guía),
++no el agente: no cuentan contra esta restricción.
+diff --git a/src/main/java/com/taskflow/controller/TaskController.java b/src/main/java/com/taskflow/controller/TaskController.java
+index e714fff..34cea0d 100644
+--- a/src/main/java/com/taskflow/controller/TaskController.java
++++ b/src/main/java/com/taskflow/controller/TaskController.java
+@@ -88,6 +88,15 @@ public class TaskController {
+         return taskService.sinResponsable().stream().map(TaskMapper::aResponse).toList();
+     }
+
++    /** GET /tasks/search — busca por título sin distinguir mayúsculas y minúsculas. */
++    @Operation(summary = "Busca tareas por título",
++            description = "Busca en todos los proyectos por un fragmento del título; el parámetro q es obligatorio.")
++    @GetMapping("/tasks/search")
++    public List<TaskResponse> searchTasks(@RequestParam(name = "q", required = false) String q)
++            throws TaskValidationException {
++        return taskService.buscarPorTitulo(q).stream().map(TaskMapper::aResponse).toList();
++    }
++
+     /** GET /tasks/{id} — 200 con TaskResponse, o 404 uniforme (orElseThrow -> advice). */
+     @Operation(summary = "Obtiene una tarea por id",
+             description = "200 con el TaskResponse; 404 uniforme si el id no existe.")
+diff --git a/src/main/java/com/taskflow/service/TaskService.java b/src/main/java/com/taskflow/service/TaskService.java
+index 21b6c3e..8b26e1d 100644
+--- a/src/main/java/com/taskflow/service/TaskService.java
++++ b/src/main/java/com/taskflow/service/TaskService.java
+@@ -138,4 +138,14 @@ public class TaskService {
+                 .filter(t -> t.getPriority() == priority)
+                 .toList();
+     }
++
++    /** Busca tareas por fragmento de título y las ordena alfabéticamente. */
++    public List<Task> buscarPorTitulo(String q) throws TaskValidationException {
++        if (q == null || q.strip().isEmpty()) {
++            throw new TaskValidationException("El parámetro 'q' es obligatorio.");
++        }
++        return repository.findByTitleContainingIgnoreCase(q.strip()).stream()
++                .sorted(TaskOrders.POR_TITULO)
++                .toList();
++    }
+ }
+diff --git a/src/test/java/com/taskflow/slice/BusquedaTareasControllerTest.java b/src/test/java/com/taskflow/slice/BusquedaTareasControllerTest.java
+new file mode 100644
+index 0000000..5062ac2
+--- /dev/null
++++ b/src/test/java/com/taskflow/slice/BusquedaTareasControllerTest.java
+@@ -0,0 +1,73 @@
++package com.taskflow.slice;
++
++import com.taskflow.controller.TaskController;
++import com.taskflow.exception.TaskValidationException;
++import com.taskflow.model.Priority;
++import com.taskflow.model.Task;
++import com.taskflow.model.TaskStatus;
++import com.taskflow.security.JwtAuthenticationFilter;
++import com.taskflow.service.ProjectService;
++import com.taskflow.service.TaskService;
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
++import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
++import org.springframework.test.context.bean.override.mockito.MockitoBean;
++import org.springframework.test.web.servlet.MockMvc;
++
++import java.util.List;
++
++import static org.mockito.Mockito.when;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
++
++@WebMvcTest(TaskController.class)
++@AutoConfigureMockMvc(addFilters = false)
++class BusquedaTareasControllerTest {
++
++    @Autowired
++    private MockMvc mockMvc;
++
++    @MockitoBean
++    private TaskService taskService;
++
++    @MockitoBean
++    private ProjectService projectService;
++
++    @MockitoBean
++    private JwtAuthenticationFilter jwtAuthenticationFilter;
++
++    @Test
++    void buscarTareas_conResultados_devuelveIdsYTitulosEnOrden() throws Exception {
++        when(taskService.buscarPorTitulo("api")).thenReturn(List.of(
++                tarea(9L, "Documentar la API con Swagger"),
++                tarea(5L, "Optimizar consultas de la API")));
++
++        mockMvc.perform(get("/tasks/search").param("q", "api"))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$.length()").value(2))
++                .andExpect(jsonPath("$[0].id").value(9))
++                .andExpect(jsonPath("$[0].title").value("Documentar la API con Swagger"))
++                .andExpect(jsonPath("$[1].id").value(5))
++                .andExpect(jsonPath("$[1].title").value("Optimizar consultas de la API"));
++    }
++
++    @Test
++    void buscarTareas_sinParametroQ_devuelve400Uniforme() throws Exception {
++        when(taskService.buscarPorTitulo(null))
++                .thenThrow(new TaskValidationException("El parámetro 'q' es obligatorio."));
++
++        mockMvc.perform(get("/tasks/search"))
++                .andExpect(status().isBadRequest())
++                .andExpect(jsonPath("$.message").value("El parámetro 'q' es obligatorio."));
++    }
++
++    private Task tarea(Long id, String titulo) {
++        try {
++            return new Task(id, titulo, "desc", TaskStatus.TODO, Priority.MED, 1L, null, null);
++        } catch (TaskValidationException e) {
++            throw new IllegalStateException("dato de prueba inválido", e);
++        }
++    }
++}
+diff --git a/src/test/java/com/taskflow/unit/BusquedaTareasServiceTest.java b/src/test/java/com/taskflow/unit/BusquedaTareasServiceTest.java
+new file mode 100644
+index 0000000..4e910ac
+--- /dev/null
++++ b/src/test/java/com/taskflow/unit/BusquedaTareasServiceTest.java
+@@ -0,0 +1,75 @@
++package com.taskflow.unit;
++
++import com.taskflow.exception.TaskValidationException;
++import com.taskflow.model.Priority;
++import com.taskflow.model.Task;
++import com.taskflow.model.TaskStatus;
++import com.taskflow.repository.TaskRepository;
++import com.taskflow.service.TaskService;
++import org.junit.jupiter.api.Test;
++import org.junit.jupiter.api.extension.ExtendWith;
++import org.mockito.InjectMocks;
++import org.mockito.Mock;
++import org.mockito.junit.jupiter.MockitoExtension;
++
++import java.util.List;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertThrows;
++import static org.mockito.Mockito.verify;
++import static org.mockito.Mockito.verifyNoInteractions;
++import static org.mockito.Mockito.when;
++
++@ExtendWith(MockitoExtension.class)
++class BusquedaTareasServiceTest {
++
++    @Mock
++    private TaskRepository repository;
++
++    @InjectMocks
++    private TaskService service;
++
++    @Test
++    void buscarPorTitulo_resultadosNoAlfabeticos_devuelveOrdenadosPorTitulo() throws Exception {
++        Task zeta = tarea(1L, "Zeta");
++        Task alfa = tarea(2L, "Alfa");
++        when(repository.findByTitleContainingIgnoreCase("a")).thenReturn(List.of(zeta, alfa));
++
++        assertEquals(List.of(alfa, zeta), service.buscarPorTitulo("a"));
++    }
++
++    @Test
++    void buscarPorTitulo_conEspaciosRecortaAntesDeConsultar() throws Exception {
++        when(repository.findByTitleContainingIgnoreCase("api")).thenReturn(List.of());
++
++        service.buscarPorTitulo("  api ");
++
++        verify(repository).findByTitleContainingIgnoreCase("api");
++    }
++
++    @Test
++    void buscarPorTitulo_nulo_lanzaValidacionYSinConsultarRepositorio() {
++        TaskValidationException exception = assertThrows(TaskValidationException.class,
++                () -> service.buscarPorTitulo(null));
++
++        assertEquals("El parámetro 'q' es obligatorio.", exception.getMessage());
++        verifyNoInteractions(repository);
++    }
++
++    @Test
++    void buscarPorTitulo_vacioTrasRecortar_lanzaValidacionYSinConsultarRepositorio() {
++        TaskValidationException exception = assertThrows(TaskValidationException.class,
++                () -> service.buscarPorTitulo("   "));
++
++        assertEquals("El parámetro 'q' es obligatorio.", exception.getMessage());
++        verifyNoInteractions(repository);
++    }
++
++    private Task tarea(Long id, String titulo) {
++        try {
++            return new Task(id, titulo, "desc", TaskStatus.TODO, Priority.MED, 1L, null, null);
++        } catch (TaskValidationException e) {
++            throw new IllegalStateException("dato de prueba inválido", e);
++        }
++    }
++}
