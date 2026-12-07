@@ -10,8 +10,8 @@
 
 ## 2. El pull request
 
-- **URL del PR:** [#5 — búsqueda de tareas por título](https://github.com/Fernandooomonroy12/taskflow-copilot-fernandooomonroy12/pull/5) (abierta, con revisión final de Copilot).
-- **Commit del merge en `main`:** no aplica; la guía entrega la feature como pull request y queda sin fusionar.
+- **URL del PR mergeado:** [#5 — búsqueda de tareas por título](https://github.com/Fernandooomonroy12/taskflow-copilot-fernandooomonroy12/pull/5).
+- **Commit del merge en `main`:** `6f1c999038da137e26f0d81d13b21e40ef5843a3`.
 - **Copilot code review:** 1 observación corregida; revisión final: aprobación recomendada, cero problemas abiertos.
 
 ## 3. Cómo lo hice

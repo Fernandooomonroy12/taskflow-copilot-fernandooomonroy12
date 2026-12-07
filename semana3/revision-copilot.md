@@ -12,4 +12,4 @@ Comentario: https://github.com/Fernandooomonroy12/taskflow-copilot-fernandooomon
 
 Copilot marcó **Approval recommended**, con **No open issues** y **1 resolved since last review**. El hilo del comentario está resuelto.
 
-La suite completa pasó (84 pruebas; 0 fallos, 0 errores) y el verificador REST pasó 14/14. La PR queda abierta y sin fusionar para entregar el trabajo como pull request, según la guía del Día 5.
+La suite completa pasó (84 pruebas; 0 fallos, 0 errores) y el verificador REST pasó 14/14. La PR se fusionó en `main` con el commit `6f1c999038da137e26f0d81d13b21e40ef5843a3`, como pide la guía del sábado.
