@@ -1,0 +1,8 @@
+# Prueba con la API detenida
+
+Se detuvo TaskFlow API y se invocó `listar_tareas_vencidas` en el MCP. Resultado real del servidor:
+
+```text
+No pude conectar con TaskFlow en http://localhost:8080. ¿Está arrancada la API? En la carpeta del repo: mvn spring-boot:run "-Dspring-boot.run.profiles=h2"
+Detalle técnico: java.nio.channels.ClosedChannelException
+```

@@ -1,0 +1,6 @@
+User servers:
+  playwright (local)
+
+Builtin servers:
+  computer-use (local, disabled)
+  github-mcp-server (http)
