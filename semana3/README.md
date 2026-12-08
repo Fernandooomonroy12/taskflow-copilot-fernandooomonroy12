@@ -66,7 +66,7 @@ RESULTADO: 14/14 OK
 
 | Qué | AI credits |
 |---|---:|
-| Usados en diciembre según github.com | Pendiente de consultar en Billing |
+| Usados en diciembre según github.com | 311 créditos de IA (al 8 de diciembre de 2026) |
 | Implementación con la skill | 0.95 |
 | Revisiones del agente `revisor` (dos pasadas) | 1.45 |
 | Correcciones del PF-4 y del PF-6 | 0.00 |
